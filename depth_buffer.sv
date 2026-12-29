@@ -1,0 +1,84 @@
+module depth_buffer (
+    input  logic       clk,
+	input  logic       rst,
+	input  logic       clr,
+	input  logic       write,
+	input  point       p,
+	input  pixel       c,
+	input  logic [15:0] d,
+	output logic       clearing,
+	output logic       done,
+	output point       pix_l,
+	output pixel       pix_c
+);
+	
+	logic [15:0] buffer [307199:0];
+	logic [18:0] clr_counter;
+	
+	logic current_write;
+	logic [15:0] current_depth;
+	point current_p;
+	pixel current_c;
+	logic [15:0] current_d;
+	
+	point read_address;
+	
+	always_ff @(posedge clk) begin
+		if (rst) begin
+			clearing <= 0;
+			read_address.x <= 0;
+			read_address.y <= 0;
+			current_p <= p;
+			current_c <= c;
+			current_d <= d;
+			current_write <= 0;
+			done <= 0;
+		end
+		else if (clr) begin
+			clearing <= 1;
+			clr_counter <= 0;
+			
+			read_address.x <= 0;
+			read_address.y <= 0;
+			current_write <= 0;
+			done <= 0;
+		end
+		else if (clearing) begin
+			buffer[clr_counter] <= 65535;
+			clr_counter <= clr_counter + 1;
+			if (clr_counter == 307199) begin
+				clr_counter <= 0;
+				clearing <= 0;
+			end
+		end
+		else if (write) begin
+			current_depth <= buffer[p.y * 640 + p.x];
+			current_p <= p;
+			current_c <= c;
+			current_d <= d;
+			
+			read_address.x <= p.x;
+			read_address.y <= p.y;
+			
+			current_write <= write;
+		end
+		else begin
+			current_write <= 0;
+		end
+		if (current_write) begin
+			if (current_d < current_depth) begin
+				buffer[read_address.y * 640 + read_address.x] <= current_d;
+				pix_l <= current_p;
+				pix_c <= current_c;
+				done <= 1;
+			end
+			else begin
+				done <= 0;
+			end
+		end
+		else begin
+			done <= 0;
+		end
+    end
+	
+endmodule
