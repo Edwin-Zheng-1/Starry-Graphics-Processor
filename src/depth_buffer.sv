@@ -24,6 +24,37 @@ module depth_buffer (
 	
 	point read_address;
 	
+	logic write_enable;
+	logic [18:0] write_index;
+	logic [15:0] write_data;
+	
+	always_comb begin
+		if (clearing) begin
+			write_enable = 1;
+			write_index = clr_counter;
+			write_data = 65535;
+		end
+		else if (current_write && (current_d < current_depth)) begin
+			write_enable = 1;
+			write_index = read_address.y * 640 + read_address.x;
+			write_data = current_d;
+		end
+		else begin
+			write_enable = 0;
+			write_index = 0;
+			write_data = 65535;
+		end
+	end
+	
+	always_ff @(posedge clk) begin
+		if (write_enable) begin
+			buffer[write_index] <= write_data;
+		end
+		if (write) begin
+			current_depth <= buffer[p.y * 640 + p.x];
+		end
+	end
+	
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			clearing <= 0;
@@ -45,7 +76,6 @@ module depth_buffer (
 			done <= 0;
 		end
 		else if (clearing) begin
-			buffer[clr_counter] <= 65535;
 			clr_counter <= clr_counter + 1;
 			if (clr_counter == 307199) begin
 				clr_counter <= 0;
@@ -55,7 +85,6 @@ module depth_buffer (
 		else if (frame_clearing) begin
 		end
 		else if (write) begin
-			current_depth <= buffer[p.y * 640 + p.x];
 			current_p <= p;
 			current_c <= c;
 			current_d <= d;
@@ -70,7 +99,6 @@ module depth_buffer (
 		end
 		if (current_write) begin
 			if (current_d < current_depth) begin
-				buffer[read_address.y * 640 + read_address.x] <= current_d;
 				pix_l <= current_p;
 				pix_c <= current_c;
 				done <= 1;

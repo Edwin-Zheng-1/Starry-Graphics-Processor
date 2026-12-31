@@ -34,10 +34,6 @@ module rasterizer (
 	logic check;
 	logic execute;
 
-	point a_correct;
-	point b_correct;
-	point c_correct;
-
 	logic signed [21:0] a_value;
 	logic signed [21:0] b_value;
 	logic signed [21:0] c_value;
@@ -70,16 +66,13 @@ module rasterizer (
 	logic signed [11:0] c_dx;
 	logic signed [11:0] c_dy;
 	
-	point p_zilch;
-	
-	assign p_zilch.x = 0;
-	assign p_zilch.y = 0;
+	point p_ref;
 	
 	edge_test corner_correction (.a(trig.a), .b(trig.b), .p(trig.c), .dx(), .dy(), .result(correction_value));
 	
-	edge_test edge_1 (.a(a_correct), .b(b_correct), .p(p_zilch), .dx(a_dx), .dy(a_dy), .result(a_value));
-	edge_test edge_2 (.a(b_correct), .b(c_correct), .p(p_zilch), .dx(b_dx), .dy(b_dy), .result(b_value));
-	edge_test edge_3 (.a(c_correct), .b(a_correct), .p(p_zilch), .dx(c_dx), .dy(c_dy), .result(c_value));
+	edge_test edge_1 (.a(a), .b(b), .p(p_ref), .dx(a_dx), .dy(a_dy), .result(a_value));
+	edge_test edge_2 (.a(b), .b(c), .p(p_ref), .dx(b_dx), .dy(b_dy), .result(b_value));
+	edge_test edge_3 (.a(c), .b(a), .p(p_ref), .dx(c_dx), .dy(c_dy), .result(c_value));
 
 	inside_test inside_1 (.a_value(vertex_a), .b_value(vertex_b), .c_value(vertex_c), .adx(a_dx), .ady(a_dy), .bdx(b_dx), .bdy(b_dy), .cdx(c_dx), .cdy(c_dy), .is_inside(is_inside));
 	
@@ -88,6 +81,80 @@ module rasterizer (
 	assign color.b = blue[23:16];
 	
 	assign depth = current_depth[31:16];
+	
+    logic [10:0] min_x;
+	logic [10:0] max_x;
+    logic [9:0] min_y;
+	logic [9:0] max_y;
+	
+	logic [10:0] box_min_x;
+	logic [10:0] box_max_x;
+    logic [9:0] box_min_y;
+	logic [9:0] box_max_y;
+
+	always_comb begin
+		if (trig.a.x < trig.b.x) begin
+			if (trig.a.x < trig.c.x) begin
+				min_x = trig.a.x;
+				if (trig.b.x < trig.c.x) begin
+					max_x = trig.c.x;
+				end
+				else begin
+					max_x = trig.b.x;
+				end
+			end
+			else begin
+				min_x = trig.c.x;
+				max_x = trig.b.x;
+			end
+		end
+		else begin
+			if (trig.a.x > trig.c.x) begin
+				max_x = trig.a.x;
+				if (trig.b.x > trig.c.x) begin
+					min_x = trig.c.x;
+				end
+				else begin
+					min_x = trig.b.x;
+				end
+			end
+			else begin
+				min_x = trig.b.x;
+				max_x = trig.c.x;
+			end
+		end
+		
+		if (trig.a.y < trig.b.y) begin
+			if (trig.a.y < trig.c.y) begin
+				min_y = trig.a.y;
+				if (trig.b.y < trig.c.y) begin
+					max_y = trig.c.y;
+				end
+				else begin
+					max_y = trig.b.y;
+				end
+			end
+			else begin
+				min_y = trig.c.y;
+				max_y = trig.b.y;
+			end
+		end
+		else begin
+			if (trig.a.y > trig.c.y) begin
+				max_y = trig.a.y;
+				if (trig.b.y > trig.c.y) begin
+					min_y = trig.c.y;
+				end
+				else begin
+					min_y = trig.b.y;
+				end
+			end
+			else begin
+				min_y = trig.b.y;
+				max_y = trig.c.y;
+			end
+		end
+	end
 	
 	always_ff @(posedge clk) begin
 		if (rst) begin
@@ -121,9 +188,6 @@ module rasterizer (
 			check <= 1;
         end
 		else if (check) begin
-			a <= trig.a;
-			b <= trig.b;
-			c <= trig.c;
 			red_start <= trig.red_start;
 			red_right <= trig.red_right;
 			red_down <= trig.red_down;
@@ -133,33 +197,71 @@ module rasterizer (
 			blue_start <= trig.blue_start;
 			blue_right <= trig.blue_right;
 			blue_down <= trig.blue_down;
+			
 			depth_start <= trig.depth_start;
 			depth_right <= trig.depth_right;
 			depth_down <= trig.depth_down;
 			
 			if (correction_value < 0) begin
-				a_correct <= trig.b;
-				b_correct <= trig.a;
+				a <= trig.b;
+				b <= trig.a;
 			end
 			else begin
-				a_correct <= trig.a;
-				b_correct <= trig.b;
+				a <= trig.a;
+				b <= trig.b;
 			end
 			
-			c_correct <= trig.c;
+			c <= trig.c;
 			
-			check <= 0;
-			execute <= 1;
+			box_min_x <= min_x;
+			box_min_y <= min_y;
 			
+			p.x <= min_x;
+			p.y <= min_y;
+			p_ref.x <= min_x;
+			p_ref.y <= min_y;
+			
+			if (max_x > 639) begin
+				box_max_x <= 639;
+			end
+			else begin
+				box_max_x <= max_x;
+			end
+			
+			if (max_y > 479) begin
+				box_max_y <= 479;
+			end
+			else begin
+				box_max_y <= max_y;
+			end
+			
+			if ((min_x > 639) || (min_y > 479)) begin
+				check <= 0;
+				done <= 1;
+			end
+			else begin
+				check <= 0;
+				execute <= 1;
+			end
         end
 		else if (execute) begin
 			vertex_a <= a_value;
 			vertex_b <= b_value;
 			vertex_c <= c_value;
 			
+			first_vertex_a <= a_value;
+			first_vertex_b <= b_value;
+			first_vertex_c <= c_value;
+			
 			red <= red_start;
 			green <= green_start;
 			blue <= blue_start;
+			
+			first_red <= red_start;
+			first_green <= green_start;
+			first_blue <= blue_start;
+			
+			first_depth <= depth_start;
 			
 			current_depth <= depth_start;
 			
@@ -175,30 +277,7 @@ module rasterizer (
 				fetch <= 1;
 			end
         end
-		else if (p.x == 0) begin
-			first_vertex_a <= vertex_a;
-			first_vertex_b <= vertex_b;
-			first_vertex_c <= vertex_c;
-		
-			vertex_a <= vertex_a - a_dy;
-			vertex_b <= vertex_b - b_dy;
-			vertex_c <= vertex_c - c_dy;
-			
-			first_red <= red;
-			first_green <= green;
-			first_blue <= blue;
-			
-			red <= red + red_right;
-			green <= green + green_right;
-			blue <= blue + blue_right;
-			
-			first_depth <= current_depth;
-			
-			current_depth <= current_depth + depth_right;
-			
-			p.x <= p.x + 1;
-		end
-		else if (p.x < 639) begin
+		else if (p.x < box_max_x) begin
 			vertex_a <= vertex_a - a_dy;
 			vertex_b <= vertex_b - b_dy;
 			vertex_c <= vertex_c - c_dy;
@@ -211,7 +290,7 @@ module rasterizer (
 			
 			p.x <= p.x + 1;
 		end
-		else if (p.y == 479) begin
+		else if (p.y == box_max_y) begin
 			p.x <= 0;
 			p.y <= 0;
 			
@@ -219,6 +298,16 @@ module rasterizer (
 			valid <= 0;
 		end
 		else begin
+			first_vertex_a <= first_vertex_a + a_dx;
+			first_vertex_b <= first_vertex_b + b_dx;
+			first_vertex_c <= first_vertex_c + c_dx;
+			
+			first_red <= first_red + red_down;
+			first_green <= first_green + green_down;
+			first_blue <= first_blue + blue_down;
+			
+			first_depth <= first_depth + depth_down;
+			
 			vertex_a <= first_vertex_a + a_dx;
 			vertex_b <= first_vertex_b + b_dx;
 			vertex_c <= first_vertex_c + c_dx;
@@ -229,7 +318,7 @@ module rasterizer (
 			
 			current_depth <= first_depth + depth_down;
 			
-			p.x <= 0; 
+			p.x <= box_min_x; 
 			p.y <= p.y + 1;
 		end
     end
