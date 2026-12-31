@@ -1,21 +1,10 @@
 module rasterizer (
     input  logic       clk,
 	input  logic       rst,
-	input  point       a,
-	input  point       b,
-	input  point       c,
-	input  logic [23:0] red_start,
-	input  logic [23:0] red_right,
-	input  logic [23:0] red_down,
-	input  logic [23:0] green_start,
-	input  logic [23:0] green_right,
-	input  logic [23:0] green_down,
-	input  logic [23:0] blue_start,
-	input  logic [23:0] blue_right,
-	input  logic [23:0] blue_down,
-	input  logic [31:0] depth_start,
-	input  logic [31:0] depth_right,
-	input  logic [31:0] depth_down,
+	input  logic       queue_empty,
+	input  logic       clearing,
+	input  triangle    trig,
+	output logic       read,
 	output point       p,
 	output pixel       color,
 	output logic [15:0] depth,
@@ -23,6 +12,27 @@ module rasterizer (
 	output logic       valid,
 	output logic       done
 );
+
+	point a;
+	point b;
+	point c;
+	logic [23:0] red_start;
+	logic [23:0] red_right;
+	logic [23:0] red_down;
+	logic [23:0] green_start;
+	logic [23:0] green_right;
+	logic [23:0] green_down;
+	logic [23:0] blue_start;
+	logic [23:0] blue_right;
+	logic [23:0] blue_down;
+	logic [31:0] depth_start;
+	logic [31:0] depth_right;
+	logic [31:0] depth_down;
+	
+	logic fetch;
+	logic wait_cycle;
+	logic check;
+	logic execute;
 
 	point a_correct;
 	point b_correct;
@@ -33,7 +43,6 @@ module rasterizer (
 	logic signed [21:0] c_value;
 	
 	logic signed [21:0] correction_value;
-	logic initialize;
 	
 	logic signed [21:0] vertex_a;
 	logic signed [21:0] vertex_b;
@@ -66,7 +75,7 @@ module rasterizer (
 	assign p_zilch.x = 0;
 	assign p_zilch.y = 0;
 	
-	edge_test corner_correction (.a(a), .b(b), .p(c), .dx(), .dy(), .result(correction_value));
+	edge_test corner_correction (.a(trig.a), .b(trig.b), .p(trig.c), .dx(), .dy(), .result(correction_value));
 	
 	edge_test edge_1 (.a(a_correct), .b(b_correct), .p(p_zilch), .dx(a_dx), .dy(a_dy), .result(a_value));
 	edge_test edge_2 (.a(b_correct), .b(c_correct), .p(p_zilch), .dx(b_dx), .dy(b_dy), .result(b_value));
@@ -85,22 +94,65 @@ module rasterizer (
 			p.x <= 0;
             p.y <= 0;
 			
-			if (correction_value < 0) begin
-				a_correct <= b;
-				b_correct <= a;
-			end
-			else begin
-				a_correct <= a;
-				b_correct <= b;
-			end
+			fetch <= 0;
+			wait_cycle <= 0;
+			check <= 0;
+			execute <= 0;
 			
-			c_correct <= c;
+			read <= 0;
 			
-			initialize <= 1;
+			valid <= 0;
+			done <= 1;
+        end
+		else if (clearing) begin
+		end
+		else if (fetch) begin
+			read <= 1;
+			
+			fetch <= 0;
+			wait_cycle <= 1;
+			
 			valid <= 0;
 			done <= 0;
         end
-		else if (initialize) begin
+		else if (wait_cycle) begin
+			read <= 0;
+			wait_cycle <= 0;
+			check <= 1;
+        end
+		else if (check) begin
+			a <= trig.a;
+			b <= trig.b;
+			c <= trig.c;
+			red_start <= trig.red_start;
+			red_right <= trig.red_right;
+			red_down <= trig.red_down;
+			green_start <= trig.green_start;
+			green_right <= trig.green_right;
+			green_down <= trig.green_down;
+			blue_start <= trig.blue_start;
+			blue_right <= trig.blue_right;
+			blue_down <= trig.blue_down;
+			depth_start <= trig.depth_start;
+			depth_right <= trig.depth_right;
+			depth_down <= trig.depth_down;
+			
+			if (correction_value < 0) begin
+				a_correct <= trig.b;
+				b_correct <= trig.a;
+			end
+			else begin
+				a_correct <= trig.a;
+				b_correct <= trig.b;
+			end
+			
+			c_correct <= trig.c;
+			
+			check <= 0;
+			execute <= 1;
+			
+        end
+		else if (execute) begin
 			vertex_a <= a_value;
 			vertex_b <= b_value;
 			vertex_c <= c_value;
@@ -111,13 +163,17 @@ module rasterizer (
 			
 			current_depth <= depth_start;
 			
-			initialize <= 0;
+			execute <= 0;
+			
 			valid <= 1;
-			done <= 0;
         end
 		else if (done) begin
 			p.x <= 0;
 			p.y <= 0;
+			
+			if (~queue_empty) begin
+				fetch <= 1;
+			end
         end
 		else if (p.x == 0) begin
 			first_vertex_a <= vertex_a;

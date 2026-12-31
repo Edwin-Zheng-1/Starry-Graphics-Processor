@@ -3,8 +3,8 @@ module triangle_queue (
 	input  logic       rst,
 	input  logic       write,
 	input  logic       read,
-	input  triangle    t_in,
-	output triangle    t_out,
+	input  triangle    trig_in,
+	output triangle    trig_out,
 	output logic       queue_empty,
 	output logic       queue_full
 );
@@ -28,12 +28,12 @@ module triangle_queue (
 		end
 		else begin
 			if (write && ~queue_full) begin
-				queue[free] <= t_in;
+				queue[free] <= trig_in;
 				entry_taken[free] <= 1;
 				free <= free + 1;
 			end
 			if (read && ~queue_empty) begin
-				t_out <= queue[next];
+				trig_out <= queue[next];
 				entry_taken[next] <= 0;
 				next <= next + 1;
 			end

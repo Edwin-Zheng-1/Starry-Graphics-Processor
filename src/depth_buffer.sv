@@ -2,11 +2,13 @@ module depth_buffer (
     input  logic       clk,
 	input  logic       rst,
 	input  logic       clr,
+	input  logic       frame_clearing,
 	input  logic       write,
 	input  point       p,
 	input  pixel       c,
 	input  logic [15:0] d,
 	output logic       clearing,
+	output logic       current_write,
 	output logic       done,
 	output point       pix_l,
 	output pixel       pix_c
@@ -15,7 +17,6 @@ module depth_buffer (
 	logic [15:0] buffer [307199:0];
 	logic [18:0] clr_counter;
 	
-	logic current_write;
 	logic [15:0] current_depth;
 	point current_p;
 	pixel current_c;
@@ -50,6 +51,8 @@ module depth_buffer (
 				clr_counter <= 0;
 				clearing <= 0;
 			end
+		end
+		else if (frame_clearing) begin
 		end
 		else if (write) begin
 			current_depth <= buffer[p.y * 640 + p.x];

@@ -10,10 +10,19 @@ typedef struct packed {
 } pixel;
 
 typedef struct packed {
-    pixel apix;
-	point aloc;
-	pixel bpix;
-    point bloc;
-	pixel cpix;
-	point cloc;
+	point a;
+    point b;
+	point c;
+	logic [23:0] red_start;
+	logic [23:0] red_right;
+	logic [23:0] red_down;
+	logic [23:0] green_start;
+	logic [23:0] green_right;
+	logic [23:0] green_down;
+	logic [23:0] blue_start;
+	logic [23:0] blue_right;
+	logic [23:0] blue_down;
+	logic [31:0] depth_start;
+	logic [31:0] depth_right;
+	logic [31:0] depth_down;
 } triangle;
