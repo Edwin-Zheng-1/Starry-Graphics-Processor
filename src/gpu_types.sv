@@ -25,4 +25,10 @@ typedef struct packed {
 	logic [31:0] depth_start;
 	logic [31:0] depth_right;
 	logic [31:0] depth_down;
+	logic [21:0] u_start;
+	logic [21:0] u_right;
+	logic [21:0] u_down;
+	logic [21:0] v_start;
+	logic [21:0] v_right;
+	logic [21:0] v_down;
 } triangle;

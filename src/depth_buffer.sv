@@ -6,7 +6,7 @@ module depth_buffer (
 	input  logic       write,
 	input  point       p,
 	input  pixel       c,
-	input  logic [15:0] d,
+	input  logic       [15:0] d,
 	output logic       clearing,
 	output logic       current_write,
 	output logic       done,

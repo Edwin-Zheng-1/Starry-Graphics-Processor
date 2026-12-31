@@ -7,15 +7,23 @@ module rasterizer (
 	output logic       read,
 	output point       p,
 	output pixel       color,
-	output logic [15:0] depth,
+	output logic       [15:0] depth_out,
+	output logic       [5:0] u_out,
+	output logic       [5:0] v_out,
 	output logic       is_inside,
 	output logic       valid,
 	output logic       done
 );
-
+	
+	logic fetch;
+	logic wait_cycle;
+	logic check;
+	logic execute;
+	
 	point a;
 	point b;
 	point c;
+	
 	logic [23:0] red_start;
 	logic [23:0] red_right;
 	logic [23:0] red_down;
@@ -25,14 +33,17 @@ module rasterizer (
 	logic [23:0] blue_start;
 	logic [23:0] blue_right;
 	logic [23:0] blue_down;
+	
 	logic [31:0] depth_start;
 	logic [31:0] depth_right;
 	logic [31:0] depth_down;
 	
-	logic fetch;
-	logic wait_cycle;
-	logic check;
-	logic execute;
+	logic [21:0] u_start;
+	logic [21:0] u_right;
+	logic [21:0] u_down;
+	logic [21:0] v_start;
+	logic [21:0] v_right;
+	logic [21:0] v_down;
 
 	logic signed [21:0] a_value;
 	logic signed [21:0] b_value;
@@ -56,8 +67,14 @@ module rasterizer (
 	logic signed [23:0] first_blue;
 	logic signed [23:0] first_green;
 	
-	logic signed [31:0] current_depth;
+	logic signed [31:0] depth;
 	logic signed [31:0] first_depth;
+	
+	logic [21:0] u;
+	logic [21:0] v;
+	
+	logic [21:0] first_u;
+	logic [21:0] first_v;
 	
 	logic signed [11:0] a_dx;
 	logic signed [11:0] a_dy;
@@ -66,6 +83,16 @@ module rasterizer (
 	logic signed [11:0] c_dx;
 	logic signed [11:0] c_dy;
 	
+	logic [10:0] min_x;
+	logic [10:0] max_x;
+    logic [9:0] min_y;
+	logic [9:0] max_y;
+	
+	logic [10:0] box_min_x;
+	logic [10:0] box_max_x;
+    logic [9:0] box_min_y;
+	logic [9:0] box_max_y;
+
 	point p_ref;
 	
 	edge_test corner_correction (.a(trig.a), .b(trig.b), .p(trig.c), .dx(), .dy(), .result(correction_value));
@@ -80,18 +107,11 @@ module rasterizer (
 	assign color.g = green[23:16];
 	assign color.b = blue[23:16];
 	
-	assign depth = current_depth[31:16];
+	assign depth_out = depth[31:16];
 	
-    logic [10:0] min_x;
-	logic [10:0] max_x;
-    logic [9:0] min_y;
-	logic [9:0] max_y;
+	assign u_out = u[21:16];
+	assign v_out = v[21:16];
 	
-	logic [10:0] box_min_x;
-	logic [10:0] box_max_x;
-    logic [9:0] box_min_y;
-	logic [9:0] box_max_y;
-
 	always_comb begin
 		if (trig.a.x < trig.b.x) begin
 			if (trig.a.x < trig.c.x) begin
@@ -202,6 +222,13 @@ module rasterizer (
 			depth_right <= trig.depth_right;
 			depth_down <= trig.depth_down;
 			
+			u_start <= trig.u_start;
+			u_right <= trig.u_right;
+			u_down <= trig.u_down;
+			v_start <= trig.v_start;
+			v_right <= trig.v_right;
+			v_down <= trig.v_down;
+			
 			if (correction_value < 0) begin
 				a <= trig.b;
 				b <= trig.a;
@@ -245,17 +272,10 @@ module rasterizer (
 			end
         end
 		else if (execute) begin
-			vertex_a <= a_value;
-			vertex_b <= b_value;
-			vertex_c <= c_value;
 			
 			first_vertex_a <= a_value;
 			first_vertex_b <= b_value;
 			first_vertex_c <= c_value;
-			
-			red <= red_start;
-			green <= green_start;
-			blue <= blue_start;
 			
 			first_red <= red_start;
 			first_green <= green_start;
@@ -263,7 +283,21 @@ module rasterizer (
 			
 			first_depth <= depth_start;
 			
-			current_depth <= depth_start;
+			first_u <= u_start;
+			first_v <= v_start;
+			
+			vertex_a <= a_value;
+			vertex_b <= b_value;
+			vertex_c <= c_value;
+			
+			red <= red_start;
+			green <= green_start;
+			blue <= blue_start;
+			
+			depth <= depth_start;
+			
+			u <= u_start;
+			v <= v_start;
 			
 			execute <= 0;
 			
@@ -286,7 +320,10 @@ module rasterizer (
 			green <= green + green_right;
 			blue <= blue + blue_right;
 			
-			current_depth <= current_depth + depth_right;
+			depth <= depth + depth_right;
+			
+			u <= u + u_right;
+			v <= v + v_right;
 			
 			p.x <= p.x + 1;
 		end
@@ -308,6 +345,9 @@ module rasterizer (
 			
 			first_depth <= first_depth + depth_down;
 			
+			first_u <= first_u + u_down;
+			first_v <= first_v + v_down;
+			
 			vertex_a <= first_vertex_a + a_dx;
 			vertex_b <= first_vertex_b + b_dx;
 			vertex_c <= first_vertex_c + c_dx;
@@ -316,7 +356,10 @@ module rasterizer (
 			green <= first_green + green_down;
 			blue <= first_blue + blue_down;
 			
-			current_depth <= first_depth + depth_down;
+			depth <= first_depth + depth_down;
+			
+			u <= first_u + u_down;
+			v <= first_v + v_down;
 			
 			p.x <= box_min_x; 
 			p.y <= p.y + 1;
