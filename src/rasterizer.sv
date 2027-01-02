@@ -8,8 +8,9 @@ module rasterizer (
 	output point       p,
 	output pixel       color,
 	output logic       [15:0] depth_out,
-	output logic       [5:0] u_out,
-	output logic       [5:0] v_out,
+	output logic       [21:0] u_out,
+	output logic       [21:0] v_out,
+	output logic       [16:0] w_out,
 	output logic       is_inside,
 	output logic       valid,
 	output logic       done
@@ -38,12 +39,16 @@ module rasterizer (
 	logic [31:0] depth_right;
 	logic [31:0] depth_down;
 	
-	logic [21:0] u_start;
-	logic [21:0] u_right;
-	logic [21:0] u_down;
-	logic [21:0] v_start;
-	logic [21:0] v_right;
-	logic [21:0] v_down;
+	logic [37:0] u_start;
+	logic [37:0] u_right;
+	logic [37:0] u_down;
+	logic [37:0] v_start;
+	logic [37:0] v_right;
+	logic [37:0] v_down;
+	
+	logic [32:0] w_start;
+	logic [32:0] w_right;
+	logic [32:0] w_down;
 
 	logic signed [21:0] a_value;
 	logic signed [21:0] b_value;
@@ -70,11 +75,15 @@ module rasterizer (
 	logic signed [31:0] depth;
 	logic signed [31:0] first_depth;
 	
-	logic [21:0] u;
-	logic [21:0] v;
+	logic [37:0] u;
+	logic [37:0] v;
 	
-	logic [21:0] first_u;
-	logic [21:0] first_v;
+	logic [37:0] first_u;
+	logic [37:0] first_v;
+	
+	logic [32:0] w;
+	
+	logic [32:0] first_w;
 	
 	logic signed [11:0] a_dx;
 	logic signed [11:0] a_dy;
@@ -109,8 +118,10 @@ module rasterizer (
 	
 	assign depth_out = depth[31:16];
 	
-	assign u_out = u[21:16];
-	assign v_out = v[21:16];
+	assign u_out = u[37:16];
+	assign v_out = v[37:16];
+	
+	assign w_out = w[32:16];
 	
 	always_comb begin
 		if (trig.a.x < trig.b.x) begin
@@ -229,6 +240,10 @@ module rasterizer (
 			v_right <= trig.v_right;
 			v_down <= trig.v_down;
 			
+			w_start <= trig.w_start;
+			w_right <= trig.w_right;
+			w_down <= trig.w_down;
+			
 			if (correction_value < 0) begin
 				a <= trig.b;
 				b <= trig.a;
@@ -286,6 +301,8 @@ module rasterizer (
 			first_u <= u_start;
 			first_v <= v_start;
 			
+			first_w <= w_start;
+			
 			vertex_a <= a_value;
 			vertex_b <= b_value;
 			vertex_c <= c_value;
@@ -298,6 +315,8 @@ module rasterizer (
 			
 			u <= u_start;
 			v <= v_start;
+			
+			w <= w_start;
 			
 			execute <= 0;
 			
@@ -325,6 +344,8 @@ module rasterizer (
 			u <= u + u_right;
 			v <= v + v_right;
 			
+			w <= w + w_right;
+			
 			p.x <= p.x + 1;
 		end
 		else if (p.y == box_max_y) begin
@@ -348,6 +369,8 @@ module rasterizer (
 			first_u <= first_u + u_down;
 			first_v <= first_v + v_down;
 			
+			first_w <= first_w + w_down;
+			
 			vertex_a <= first_vertex_a + a_dx;
 			vertex_b <= first_vertex_b + b_dx;
 			vertex_c <= first_vertex_c + c_dx;
@@ -360,6 +383,8 @@ module rasterizer (
 			
 			u <= first_u + u_down;
 			v <= first_v + v_down;
+			
+			w <= first_w + w_down;
 			
 			p.x <= box_min_x; 
 			p.y <= p.y + 1;
